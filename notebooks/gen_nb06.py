@@ -385,6 +385,9 @@ OUTPUT_DIR  = '/content/drive/MyDrive/carga/output_brecha'
 USE_CACHE = True
 
 MES_INICIO_HISTORICO = '2022-01'   # la canasta fija se eligió con continuidad desde enero de 2022
+MES_FIN = 'completo'   # último mes de TODO el notebook: 'completo' = el último mes con todos sus días en el SEPA (el mes
+                       # en curso, a medias, queda afuera del Excel, los gráficos, los mapas y los pares); 'AAAA-MM' = ese
+                       # mes; None = hasta el último mes de los zips aunque esté incompleto (el mes incompleto no se cachea)
 MIN_TIPOS = 1         # tipos con los dos lados para que una sucursal-mes cuente en la canasta POR SUCURSAL (mapa)
 MIN_SUC_AGG = 30      # sucursales mínimas para marcar una desagregación como confiable
 MIN_SUC_SUBTIPO = 10  # sucursales mínimas para que un subtipo entre en la brecha de su tipo en un mes o grupo
@@ -422,7 +425,8 @@ MES_INICIO_PARES = '2024-01'   # primer mes de los pares (sin los precios contro
                                # ago-2025, pero sus productos ya se vendían antes), solo para los pares
 MES_FIN_PARES = 'completo'     # último mes de los pares: 'completo' = el último mes con todos sus días en el SEPA (el mes
                                # en curso, a medias, queda afuera: cambiaría la composición y los "últimos 12 meses");
-                               # 'AAAA-MM' = ese mes; None = hasta el último mes leído
+                               # 'AAAA-MM' = ese mes; None = hasta el último mes leído. Con MES_FIN = 'completo'
+                               # (CELDA 1, arriba) el último mes leído ya es completo y esto no cambia nada
 TABLAS_B = 500                 # réplicas del bootstrap por sucursal de los IC de las tablas del artículo
 TABLAS_MIN_CELDAS = 100        # Tabla_cadena_subtipo: la casilla queda vacía con menos celdas
 EXPORTAR_PARES = True         # OUTPUT_DIR/pares: Excel con los resultados y el panel de celdas, Excel con el detalle de
@@ -833,12 +837,41 @@ def archivos_por_mes():
         meses.setdefault(mes, []).append(c[0][:2])
     return meses
 
+def ultimo_dia_mes(mes):
+    # último día con precios del mes en sus archivos (encabezados precio_AAAAMMDD de todas sus partes); None sin fechas
+    ds = []
+    for z, n in _mapa_mes.get(mes, []):
+        with zipfile.ZipFile(z) as zf:
+            with zf.open(n) as s:
+                with gzip.open(s, 'rt', encoding='utf-8', errors='replace') as g:
+                    ds += [int(c.strip().strip('"')[-2:]) for c in g.readline().split(',')
+                           if PAT_FECHA.match(c.strip().strip('"'))]
+    return max(ds) if ds else None
+
+def mes_incompleto(mes):
+    ud = ultimo_dia_mes(mes)
+    return ud is not None and ud < pd.Period(mes, freq='M').days_in_month
+
 _mapa_mes = archivos_por_mes()
+if not _mapa_mes:
+    raise RuntimeError(f'No hay meses disponibles >= {_MES_LECTURA} en {SEPA_DIR}')
+# MES_FIN: último mes del notebook. Con 'completo' el último mes de los zips queda afuera si no tiene todos sus días
+_MES_FIN = globals().get('MES_FIN', 'completo')
+_ult_zip = max(_mapa_mes)
+if _MES_FIN == 'completo':
+    if mes_incompleto(_ult_zip):
+        print(f'  {_ult_zip} tiene precios hasta el día {ultimo_dia_mes(_ult_zip)} de '
+              f'{pd.Period(_ult_zip, freq="M").days_in_month}: mes incompleto, queda afuera (MES_FIN = "completo")')
+        del _mapa_mes[_ult_zip]
+elif _MES_FIN:
+    _mapa_mes = {m: v for m, v in _mapa_mes.items() if m <= str(_MES_FIN)}
 _meses_disp = sorted(_mapa_mes)
 if not _meses_disp:
-    raise RuntimeError(f'No hay meses disponibles >= {_MES_LECTURA} en {SEPA_DIR}')
-_mes_actual = _meses_disp[-1]   # mes en curso -> NUNCA se cachea
-print(f'Meses disponibles: {len(_meses_disp)}  ({_meses_disp[0]} → {_meses_disp[-1]})')
+    raise RuntimeError(f'No hay meses disponibles entre {_MES_LECTURA} y MES_FIN = {_MES_FIN!r} en {SEPA_DIR}')
+_mes_actual = _meses_disp[-1]   # último mes del notebook (ULTIMO_MES)
+_mes_abierto = _mes_actual if mes_incompleto(_mes_actual) else None   # mes a medias -> se lee siempre, NUNCA se cachea
+print(f'Meses disponibles: {len(_meses_disp)}  ({_meses_disp[0]} → {_meses_disp[-1]})'
+      + (f' | {_mes_abierto} incompleto (MES_FIN = None)' if _mes_abierto else ''))
 _huecos = [str(p) for p in pd.period_range(_meses_disp[0], _meses_disp[-1], freq='M') if str(p) not in _mapa_mes]
 if _huecos:
     print(f'  AVISO: meses sin archivo en los zips: {_huecos}')"""))
@@ -851,8 +884,8 @@ cells.append(cell_code(r"""# ===================================================
 # precios diarios del mes (de todas las partes) y 'dias' los días con precio. Se filtran las LÍNEAS del CSV por EAN
 # antes de parsear (como el nb08). Filas repetidas del SEPA (misma sucursal, producto y día): una sola vez. Factor
 # centavos/pesos por mes con los EANs de referencia. Solo sucursales del maestro con coordenadas.
-# Caché: un archivo por MES CERRADO en _cache/brecha_v3_<clave>/ (si Colab se corta, al volver a ejecutar sigue donde
-# quedó); el mes en curso se lee siempre. La clave cambia con los EANs de la canasta y los ADICIONALES. El caché NO mira
+# Caché: un archivo por MES CERRADO (con todos sus días) en _cache/brecha_v3_<clave>/ (si Colab se corta, al volver a
+# ejecutar sigue donde quedó); un mes incompleto (solo con MES_FIN = None) se lee siempre. La clave cambia con los EANs de la canasta y los ADICIONALES. El caché NO mira
 # si cambió el zip: si se reemplaza el zip de un mes ya guardado (p. ej. el semestral oficial de 2026B), borrar sus
 # AAAA-MM.parquet.
 _K = ['id_comercio', 'id_bandera', 'id_sucursal', 'ean_norm']
@@ -909,7 +942,7 @@ def _leer_mes(_lbl):
     _A['factor'] = _fac
     return _A
 
-_cerrados = [m for m in _meses_disp if m < _mes_actual]
+_cerrados = [m for m in _meses_disp if m != _mes_abierto]   # meses con todos sus días (se cachean)
 _mem = {}
 if USE_CACHE:
     _cache_dir.mkdir(parents=True, exist_ok=True)
@@ -918,7 +951,7 @@ else:
     _en_cache = set()
 _faltan = [m for m in _cerrados if m not in _en_cache]
 print(f'Caché {_cache_dir.name}: {len(set(_cerrados) & _en_cache)} meses cerrados guardados, {len(_faltan)} por leer '
-      f'(+ el mes en curso {_mes_actual}, que se lee siempre)')
+      + (f' (+ {_mes_abierto}, incompleto, que se lee siempre)' if _mes_abierto else ''))
 for _lbl in tqdm(_faltan, desc='Meses cerrados'):
     _d = _leer_mes(_lbl)
     if _d is None:
@@ -936,7 +969,7 @@ for _m in _cerrados:
         _partes.append(pd.read_parquet(_cache_dir / f'{_m}.parquet'))
     elif _m in _mem:
         _partes.append(_mem[_m])
-_actual = _leer_mes(_mes_actual)
+_actual = _leer_mes(_mes_abierto) if _mes_abierto else None
 if _actual is not None:
     _partes.append(_actual)
 if not _partes:
@@ -4318,16 +4351,7 @@ gc.collect()
 print(f'Memoria: {len(_libres)} tablas intermedias de las celdas anteriores liberadas')
 _MP = globals().get('MES_INICIO_PARES') or MES_INICIO_HISTORICO
 
-def _ultimo_dia_mes(_mes):
-    # último día con precios del mes en los archivos del SEPA (encabezados precio_AAAAMMDD de todas sus partes)
-    _ds = []
-    for _z, _n in globals().get('_mapa_mes', {}).get(_mes, []):
-        with zipfile.ZipFile(_z) as _zf:
-            with _zf.open(_n) as _s:
-                with gzip.open(_s, 'rt', encoding='utf-8', errors='replace') as _g:
-                    _ds += [int(_c.strip().strip('"')[-2:]) for _c in _g.readline().split(',')
-                            if PAT_FECHA.match(_c.strip().strip('"'))]
-    return max(_ds) if _ds else None
+_ultimo_dia_mes = ultimo_dia_mes   # CELDA 5
 
 # último mes de los pares (MES_FIN_PARES): por defecto el último mes completo; el mes en curso a medias queda afuera
 _mf13 = globals().get('MES_FIN_PARES', 'completo')

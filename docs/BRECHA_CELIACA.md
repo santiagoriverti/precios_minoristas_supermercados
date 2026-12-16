@@ -2321,3 +2321,18 @@ principal, con las medianas de la CELDA 7) es sobre todo composición de cadenas
 entre cadenas (`Tabla_cadena_subtipo`: crackers +164% en La Anónima contra +260% en Cooperativa Obrera; fusilli +118%
 en Toledo contra +263% en DIA). Revisar antes de mostrar: en la amplia, "Alfajor individual" con brechas negativas en
 Mariano Max, Libertad y ChangoMas, y crackers por encima de +500% en Coto y ChangoMas.
+
+**Corrida de Colab del 16/12 (tarde) y `MES_FIN`.** Los dos notebooks corridos en Colab con este código dieron lo mismo
+que la simulación: 20 de 22 hojas del Excel de pares iguales con `s16` y las otras dos (`Sucursales`,
+`Efectos_departamento`) también, con las claves leídas igual (diferencias < 1e-7; el comparador las empareja mal). Unicoop
+tiene el IC sin ancho (126,7-126,7): sus tres sucursales tienen exactamente los mismos precios. Quedaba el Excel principal
+y los gráficos con diciembre a medias (`brecha_celiaca_2026-12.xlsx`, `*_122026.png`); el usuario pidió cortarlos también.
+**`MES_FIN = 'completo'`** (CELDA 1, junto a `MES_INICIO_HISTORICO`): en la CELDA 5, si el último mes de los zips no tiene
+todos sus días (`ultimo_dia_mes`, los encabezados de todas sus partes), sale de `_mapa_mes` y el notebook entero (Excel,
+gráficos, mapas, pares) termina en el mes anterior; `'AAAA-MM'` corta en ese mes y `None` vuelve a lo anterior (hasta el
+último mes de los zips aunque esté incompleto). El caché pasa a guardar todo mes con todos sus días (antes nunca el
+último): solo un mes incompleto (`_mes_abierto`, con `MES_FIN = None`) se lee siempre sin cachear. `MES_FIN_PARES` sigue
+para cortar solo los pares; con `MES_FIN = 'completo'` no cambia nada. Test: 70 controles (un abril a medias en el zip:
+con `'completo'` todo igual a la corrida sin abril, Excel de marzo y marzo en el caché; con `None` entra, no se cachea y
+los pares igual terminan en marzo). La simulación con datos reales y un diciembre a medias (días 1-15) en el zip de
+relleno da los mismos pares que los esperados y el Excel principal de 2026-11.

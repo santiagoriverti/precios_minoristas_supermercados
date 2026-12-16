@@ -597,8 +597,8 @@ chk('TPD: canasta y su IC (covarianza entre subtipos y tipos agrupada por sucurs
         pd.ExcelFile(out / 'brecha_celiaca_2026-03.xlsx').sheet_names)
     and set(g['brecha_tipo_tpd']['universo']) == {'panel balanceado', 'todas las sucursales'}
     and (out / 'brecha_tpd_032026.png').exists() and (out / 'brecha_tpd_tipos_032026.png').exists())
-chk('segunda corrida: meses cerrados desde el caché', g2['_faltan'] == [] and
-    len(list((out / '_cache' / f'brecha_v3_{g["_cache_key"]}').glob('*.parquet'))) == 2)
+chk('segunda corrida: los tres meses (marzo también: tiene todos sus días) desde el caché', g2['_faltan'] == []
+    and g2['_mes_abierto'] is None and len(list((out / '_cache' / f'brecha_v3_{g["_cache_key"]}').glob('*.parquet'))) == 3)
 chk('segunda corrida: mismos datos', g2['datos_dia'].reset_index(drop=True).equals(g['datos_dia'].reset_index(drop=True)))
 x = pd.ExcelFile(out / 'brecha_celiaca_2026-03.xlsx')
 faltan_h = {'Leeme', 'Canasta', 'Ponderaciones', 'Brecha_subtipo', 'Brecha_subtipo_anual', 'Brecha_tipo', 'Serie_canasta', 'Serie_canasta_balanceada',
@@ -1199,6 +1199,36 @@ chk('CELDA 13 con MES_FIN_PARES = 2026-02: pares hasta febrero = los de la corri
     and _srt(g5['serie_mensual'], ['mes']).equals(_srt(g['serie_mensual'], ['mes']))
     and (o5 / 'pares' / 'brecha_celiaca_tablas_articulo_2026-02.xlsx').exists()
     and (o5 / 'pares' / 'brecha_celiaca_pares_2026-02.xlsx').exists())
+
+# MES_FIN (CELDA 5): un abril a medias (días 1 a 10) en el zip. Con 'completo' queda afuera de todo el notebook (mismos
+# resultados que sin abril, Excel principal de marzo y marzo en el caché); con None entra, se lee siempre y no se cachea
+import shutil
+sepa6 = tmp / 'carga6'
+shutil.copytree(sepa, sepa6)
+with zipfile.ZipFile(sepa / '2026A.zip') as zi:     # abril días 1-10 = los precios de marzo de esos días
+    _wabr = pd.read_csv(io.BytesIO(gzip.decompress(zi.read('032026_pais_parte1COMPLETO.csv.gz'))), dtype=str)
+_wabr = _wabr[[c_ for c_ in _wabr.columns if not c_.startswith('precio_') or int(c_[-2:]) <= 10]]
+_wabr.columns = [c_.replace('precio_202603', 'precio_202604') for c_ in _wabr.columns]
+with zipfile.ZipFile(sepa / '2026A.zip') as zi, zipfile.ZipFile(sepa6 / '2026A.zip', 'w') as zo:
+    for n_ in zi.namelist():
+        zo.writestr(n_, zi.read(n_))
+    zo.writestr('042026_pais_parte1COMPLETO.csv.gz', gz(_wabr))
+o6, o7 = tmp / 'out6', tmp / 'out7'
+o6.mkdir(); o7.mkdir()
+g6 = correr(SEPA_DIR=str(sepa6), OUTPUT_DIR=str(o6))
+g7 = correr(SEPA_DIR=str(sepa6), OUTPUT_DIR=str(o7), MES_FIN=None)
+chk('MES_FIN = completo: un abril a medias queda afuera de todo (serie, Excel principal y pares de marzo, = sin abril); '
+    'marzo, completo, va al caché',
+    '2026-04' not in g6['_mapa_mes'] and g6['ULTIMO_MES'] == '2026-03' and g6['_mes_abierto'] is None
+    and g6['datos_dia']['mes'].max() == '2026-03'
+    and _srt(g6['serie_mensual'], ['mes']).equals(_srt(g['serie_mensual'], ['mes']))
+    and _txt(_srt(_txt(g6['pares_brecha']), _kp13)).equals(_txt(_srt(_txt(g['pares_brecha']), _kp13)))
+    and (o6 / 'brecha_celiaca_2026-03.xlsx').exists() and not list(o6.glob('*_042026.png'))
+    and (g6['_cache_dir'] / '2026-03.parquet').exists())
+chk('MES_FIN = None: el abril a medias entra (ULTIMO_MES), se lee siempre y no se cachea; los pares igual terminan en marzo',
+    g7['ULTIMO_MES'] == '2026-04' and g7['_mes_abierto'] == '2026-04' and g7['datos_dia']['mes'].max() == '2026-04'
+    and not (g7['_cache_dir'] / '2026-04.parquet').exists() and (o7 / 'brecha_celiaca_2026-04.xlsx').exists()
+    and g7['_UM13'] == '2026-03')
 
 print()
 if errores:
