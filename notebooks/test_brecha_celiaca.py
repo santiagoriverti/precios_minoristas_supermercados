@@ -1048,6 +1048,42 @@ chk('CELDA 13: Excel de resultados y de detalle, parquet, csv.gz, diccionario co
                                                    'sucursales_brecha_propia') for e in ('parquet', 'csv.gz'))
     and _dc13['descripcion'].notna().all() and (_dc13['descripcion'] != '').all() and (_d13 / 'LEEME.md').exists()
     and (out / 'pares_descomposicion_032026.png').exists() and set(g['MODELOS13']) >= {'M1', 'M6', 'M7', 'M9', 'M11'})
+# tablas del artículo: brecha media por grupo = exp(promedio de log_brecha) - 1, IC por sucursal que la contiene,
+# ajustada = la de los efectos fijos de M6, y el Excel liviano con esas tablas
+_ta = g['tablas_articulo']
+_bm = lambda col: 100 * np.expm1(cb13.groupby(col, observed=True)['log_brecha'].mean())
+_tc, _tk, _tr = (_ta['Tabla_categoria'].set_index('subtipo'), _ta['Tabla_cadena'].set_index('cadena'),
+                 _ta['Tabla_region'].set_index('region'))
+_ec = g['efectos_pares']['Efectos_cadena'].set_index('cadena')['brecha_ajustada_pct']
+_xa = pd.ExcelFile(_d13 / 'brecha_celiaca_tablas_articulo_2026-03.xlsx')
+_mx = _ta['Tabla_cadena_subtipo'].set_index('cadena')
+_mc = cb13.groupby(['cadena', 'subtipo'], observed=True)['log_brecha'].agg(['mean', 'size'])
+chk('CELDA 13: tablas del artículo (categoría, tipo, cadena, cadena x subtipo, región) = promedios de las celdas, IC por '
+    'sucursal alrededor de la media, ajustada = M6; Excel liviano tablas_articulo',
+    np.allclose(_tc['brecha_media_pct'], _bm('subtipo').reindex(_tc.index), atol=1e-9)
+    and np.allclose(_tk['brecha_media_pct'], _bm('cadena').reindex(_tk.index), atol=1e-9)
+    and np.allclose(_tr['brecha_media_pct'], _bm('region').reindex(_tr.index), atol=1e-9)
+    and np.allclose(_ta['Tabla_tipo'].set_index('tipo')['brecha_media_pct'], _bm('tipo').reindex(_ta['Tabla_tipo']['tipo']), atol=1e-9)
+    and (_tc['celdas'].sum() == len(cb13)) and (_tk['celdas'].sum() == len(cb13))
+    and ((_tk['ic95_inf_pct'] <= _tk['brecha_media_pct'] + 1e-9) & (_tk['brecha_media_pct'] <= _tk['ic95_sup_pct'] + 1e-9)).all()
+    and np.allclose(_tk['brecha_ajustada_pct'], _ec.reindex(_tk.index), atol=1e-12, equal_nan=True)
+    and all(abs(_mx.loc[c_, s_] - 100 * np.expm1(r_['mean'])) < 1e-9 if r_['size'] >= 100 else pd.isna(_mx.loc[c_, s_])
+            for (c_, s_), r_ in _mc.iterrows())
+    and {'Leeme', 'Resumen', 'Tabla_categoria', 'Tabla_tipo', 'Tabla_cadena', 'Tabla_cadena_subtipo', 'Tabla_region',
+         'Descomposicion', 'Traduccion_gasto'} <= set(_xa.sheet_names) and 'Celdas' not in _xa.sheet_names
+    and {'Tabla_categoria', 'Tabla_cadena'} <= set(_x13.sheet_names))
+# último mes de los pares: el mes con todos sus días entra; uno a medias (días 1 a 14) queda afuera
+_zp = tmp / 'parcial.zip'
+with zipfile.ZipFile(_zp, 'w') as zf:
+    zf.writestr('122026_pais_parte1COMPLETO.csv.gz', gz(pd.DataFrame(columns=['id_comercio'] + [f'precio_202612{d:02d}' for d in range(1, 15)])))
+_mm = g['_mapa_mes']
+g['_mapa_mes'] = {'2026-12': [(_zp, '122026_pais_parte1COMPLETO.csv.gz')]}
+_ud_parcial = g['_ultimo_dia_mes']('2026-12')
+g['_mapa_mes'] = _mm
+chk('CELDA 13: MES_FIN_PARES = completo: marzo (dos partes, días 1-15 y 16-31) está completo; un mes hasta el día 14, no',
+    g['_UM13'] == '2026-03' and g['_ultimo_dia_mes']('2026-03') == 31 and _ud_parcial == 14
+    and g['pares_brecha']['mes'].astype(str).max() == '2026-03')
+
 # las hojas de Excel de más de EXCEL_MAX_FILAS siguen en otra hoja
 g['EXCEL_MAX_FILAS'] = 7
 g['_excel13'](tmp / 'partido.xlsx', {'Pares': pb13.head(20)})
@@ -1151,6 +1187,18 @@ chk('CELDA 13 con MES_INICIO_PARES anterior a la canasta (nb06b): la brecha prin
     and _srt(g3['serie_mensual'], ['mes']).equals(_srt(g4['serie_mensual'], ['mes']))
     and _srt(g3['pares_brecha'], _kp13).equals(_srt(g['pares_brecha'], _kp13))
     and g3['pares_brecha']['mes'].astype(str).min() == '2026-01' and g4['pares_brecha']['mes'].astype(str).min() == '2026-02')
+# MES_FIN_PARES explícito: los pares terminan en ese mes (la brecha principal no cambia) y los archivos llevan ese mes
+o5 = tmp / 'out5'
+o5.mkdir()
+g5 = correr(OUTPUT_DIR=str(o5), MES_FIN_PARES='2026-02')
+_txt = lambda d: d.astype({c_: str for c_ in d.columns if str(d[c_].dtype) == 'category'})
+_p5 = g5['pares_brecha']
+chk('CELDA 13 con MES_FIN_PARES = 2026-02: pares hasta febrero = los de la corrida completa hasta febrero; Excel con ese mes',
+    g5['_UM13'] == '2026-02' and _p5['mes'].astype(str).max() == '2026-02'
+    and _txt(_srt(_txt(_p5), _kp13)).equals(_srt(_txt(g['pares_brecha'][g['pares_brecha']['mes'].astype(str) <= '2026-02']), _kp13))
+    and _srt(g5['serie_mensual'], ['mes']).equals(_srt(g['serie_mensual'], ['mes']))
+    and (o5 / 'pares' / 'brecha_celiaca_tablas_articulo_2026-02.xlsx').exists()
+    and (o5 / 'pares' / 'brecha_celiaca_pares_2026-02.xlsx').exists())
 
 print()
 if errores:

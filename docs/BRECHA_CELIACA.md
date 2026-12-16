@@ -4,7 +4,7 @@ Documento técnico del **Notebook 06**. Mide la **brecha** de precios entre prod
 equivalentes **sin TACC**, dentro de cada supermercado, y cómo se distribuye **en el tiempo** (mensual desde
 enero de 2022), **geográficamente** (provincia, región, AMBA) y **entre cadenas**.
 
-Última actualización: 2026-11-20 — corrida con precios actualizados (noviembre hasta el día 19; solo cambia noviembre; esperados vigentes `docs/brecha_celiaca/simulacion_2026-11-20/` y `simulacion_06b_2026-11-20/`, §18.10). Antes, 2026-11-18 — **la CELDA 13 quedó validada en Colab**: las corridas del nb06 y del nb06b dieron
+Última actualización: 2026-12-16 — **insumos del artículo desde los notebooks** (§18.11): la CELDA 13 termina en el último mes completo (`MES_FIN_PARES`) y saca las tablas por categoría, tipo, cadena, cadena × subtipo y región (IC por sucursal, ajustada por M6) en el Excel de pares y en `*_tablas_articulo_AAAA-MM.xlsx`; esperados `docs/brecha_celiaca/simulacion_2026-12-16/pares/` y `simulacion_06b_2026-12-16/pares/`. Antes, 2026-11-20 — corrida con precios actualizados (noviembre hasta el día 19; solo cambia noviembre; esperados vigentes `docs/brecha_celiaca/simulacion_2026-11-20/` y `simulacion_06b_2026-11-20/`, §18.10). Antes, 2026-11-18 — **la CELDA 13 quedó validada en Colab**: las corridas del nb06 y del nb06b dieron
 iguales a los esperados (Excel principal 54/54 y Excel de pares 17/17 en los dos; §18.10); M9 sin el HHI del departamento (absorbido por su efecto fijo; §18.4). **BUG-52**: la CELDA 13 del nb06b agotaba la RAM de Colab al exportar los pares; resuelto sin cambiar resultados (§18.10). Antes, 2026-11-17 — **pares con TACC / sin TACC, brecha en logaritmos y regresión descriptiva (§18, CELDA 13)**: pares en la misma sucursal y mes con el precio por kilo desde 2024-01 (el nb06b lee también ene-2024 → jul-2025, solo para los pares), brecha en logaritmos por par y celda, regresión con efectos fijos de subtipo, bandera, región / provincia / departamento y mes, marca propia sin TACC de la cadena (s21: Carrefour, La Anónima, Libertad; DIA no tiene) y densidad, errores por bandera y empresa con bootstrap salvaje por grupos, descomposición de Shapley y traducción al gasto, en `OUTPUT_DIR/pares/`. Fija: brecha mediana de las celdas +102%, la cadena explica el 66% de la variación entre sucursales y la categoría el 76% de la variación entre celdas; amplia +105%, 72% y 82%. El Excel principal no cambia (igual a la corrida de Colab del 17/11 salvo el IPC). Esperados `docs/brecha_celiaca/simulacion_2026-11-17/` y `simulacion_06b_2026-11-17/` (con `pares/`); falta la corrida de Colab (relee el SEPA). Antes, 2026-10-27 (noche) — **segunda revisión de expertos (§17)**: las canastas quedan; intervalos por **empresa** (bootstrap de empresas, TPD, hedónica y concentración con errores agrupados por empresa: canasta fija +103,1%, IC por sucursal +102,6% a +103,5%, por empresa +93,7% a +106,3%), **precios congelados** de una empresa fuera (BUG-51: Deheza, Crisppino a $290 de abr-2023 a jul-2024), hojas `Composicion_empresas`, `Varianza_empresa`, `Surtido_empresa`, `Prima_misma_marca`, `Hedonica_grupos_anual` y `Precios_congelados`, hedónica con el surtido de cada grupo, escenario por población, bootstrap en segundos (medianas ponderadas) y `datos/` para investigadores (`productos.csv`, `diccionario_datos.csv`, `LEEME.md`; guía: `docs/brecha_celiaca/GUIA_INVESTIGADORES.md`). Esperados `docs/brecha_celiaca/simulacion_2026-10-27b/` y `simulacion_06b_2026-10-27b/`; falta Colab (no relee el SEPA). Antes, 2026-10-27 (tarde) — **la corrida de Colab del nb06 dio igual a la simulación** (Excel, caché, mapa y `datos/`; `docs/EVALUACION_EXPERTOS_2026-10-27_nb06.md` §13) y cinco detalles de los gráficos corregidos. Antes, 2026-10-27 (más tarde) — **canasta amplia de la oferta actual (nb06b, §16)**: pan envasado, harinas, premezclas, alfajores y tapas además de los 5 tipos de la fija, ago-2025 → oct-2026 (142 códigos en 109 líneas): brecha de los últimos 12 meses +143% y costo extra con la CBA +$156.474 por adulto equivalente por mes, el 83% por el pan; esperados `docs/brecha_celiaca/simulacion_06b_2026-10-27/`. Antes, 2026-10-27 — **panel de expertos** (`docs/EVALUACION_EXPERTOS_2026-10-27_nb06.md`): la canasta fija mide bien la prima de precio de los envasados sin TACC (+103% en los últimos 12 meses, IC 95% +102,6% a +103,5%) pero no el costo de la dieta (41% del gasto en artículos con gluten; falta el pan). Cambios: **equivalentes primero** (las galletas de arroz salen de crackers; 62 productos en 43 líneas, 75 códigos; §14.17), **precios de una empresa fuera de escala** (CELDA 7), **análisis complementarios** (CELDA 8c: sensibilidad, índices de cada lado con el IPC, disponibilidad, IC por bootstrap, competencia local, hedónica de región y empresa, costo con la CBA y datos para el análisis propio; §15) y la hoja **`Resumen`**. Esperados vigentes en `docs/brecha_celiaca/simulacion_2026-10-27/`; falta la corrida de Colab (relee los 58 meses: cambian los códigos). Antes, 2026-10-26 (noche) — después de la corrida de Colab con la canasta corregida, **TPD del panel corregida** (el subtipo sin pares se mueve con el mismo subtipo en todas las sucursales), **Pepitos como comparador de con chips** (empalme de sus tres códigos) y **la Opera de 92 g junto a la de 220 g en obleas** (§14.15): 67 productos (80 códigos), esperados vigentes en `docs/brecha_celiaca/simulacion_2026-10-26c/`; falta la corrida de Colab. Antes, 2026-10-26 (auditoría de la selección) — **canasta corregida (BUG-49)**: la selección se contrastó con el listado ALG de ANMAT y se corrigieron cuatro errores de las reglas (§14.3, §14.13; `docs/AUDITORIA_SELECCION_2026-10-26_nb06.md`): 66 productos (77 códigos), simulación con los 58 meses releídos y esperados vigentes en `docs/brecha_celiaca/simulacion_2026-10-26b/`; falta la corrida de Colab. Antes, 2026-10-26 (cierre) — **revisión de datos y método frente al objetivo** (`docs/REVISION_METODOLOGICA_2026-10-26_nb06.md`): qué responde bien el nb06 y qué falta para cada pregunta (cuánto más paga un celíaco, evolución, geografía, concentración, cadenas), con recomendaciones priorizadas; la cuarta corrida de Colab (gráficos) dio igual a la simulación. Antes, 2026-10-26 — la **segunda corrida de Colab** (BUG-47 y la serie TPD) dio igual a la simulación
 (`docs/AUDITORIA_2026-10-26_nb06.md`) y **BUG-48**: las tiendas online que el maestro carga como Supermercado o
 Autoservicio salen por el nombre (`SUCURSALES_NO_FISICAS`; el panel no cambia); esperados vigentes en
@@ -2157,6 +2157,7 @@ equivalente sin TACC y que la canasta cubre los artículos con gluten (la fija c
 | `pares_producto_sucursal_mes` (.parquet, .csv.gz) | Un par por fila: sucursal, mes, tipo, subtipo, productos, marcas, gramos, $/kg de cada lado, `log_brecha`, `misma_marca`, `es_marca_propia`, `peso_par` |
 | `celdas_subtipo_sucursal_mes` (.parquet, .csv.gz) | Una celda por fila: `log_brecha`, `log_brecha_medianas`, pares, precios de cada lado, marca propia, sucursal, bandera, empresa, región, provincia, departamento, coordenadas, densidad a 1/3/10 km, HHI, `en_panel_balanceado`, `peso_engho` |
 | `sucursales_brecha_propia` (.parquet, .csv.gz) | Una sucursal por fila: brecha propia (limpia de subtipo y mes) y sus variables |
+| `<PREFIJO>_tablas_articulo_AAAA-MM.xlsx` | **Insumos del artículo, liviano (desde 2026-12-16, §18.11)**: `Leeme`, `Resumen`, `Tabla_categoria`, `Tabla_tipo`, `Tabla_cadena`, `Tabla_cadena_subtipo`, `Tabla_region`, `Ajuste_modelos`, `Modelos`, `Descomposicion`, `Descomposicion_sucursales`, los `Efectos_*`, `Serie_mensual`, `Brecha_subtipo`, `Traduccion_gasto` y `Marcas_propias` (sin los paneles). Las cinco `Tabla_*` van también en el Excel de pares |
 | `diccionario_pares.csv`, `LEEME.md` | Cada columna de cada archivo; el método y el resumen |
 | `pares_descomposicion_MMAAAA.png`, `pares_efectos_provincia_MMAAAA.png` (en `OUTPUT_DIR`) | Descomposición de Shapley; brecha bruta y ajustada por provincia |
 
@@ -2263,3 +2264,60 @@ subtipo lo absorben en la regresión; M11 compara los mismos pares); son precios
   Con un zip `2026B` más nuevo en el Drive (más días de noviembre), los números del último mes cambian.
 - **Corrida con precios actualizados (2026-11-20)**: el zip `2026B` del Drive trae noviembre de 2026 hasta el día 19 (antes, hasta el 15). Solo cambió noviembre: todos los meses anteriores dieron idénticos (la serie TPD se mueve hasta 0,3 pp en otros meses porque se estima junta). Números principales: canasta fija, brecha mediana de las celdas +102,1% (antes +102,1%), media de los últimos 12 meses +101,3% (+101,0%), marca propia en la góndola −8,3% (−8,4%); canasta amplia sin cambios de más de 0,3 pp. Esperados vigentes: `docs/brecha_celiaca/simulacion_2026-11-20/` y `simulacion_06b_2026-11-20/` (con `pares/`), tomados de esas corridas de Colab.
 - **Validado en Colab (2026-11-18, notebook `7bbd389`)**: las corridas del nb06 y del nb06b dieron iguales a los esperados en todo: Excel principal 54 de 54 hojas y Excel de pares 17 de 17, en los dos notebooks; los paneles en parquet completos (nb06: 840.887 pares, 322.214 celdas, 2.479 sucursales; nb06b: 3.543.921 pares, 690.029 celdas, 2.477 sucursales; sin brechas vacías) y sin quedarse sin RAM.
+
+### 18.11 Último mes completo y tablas para el artículo (2026-12-16)
+
+Pedido de los investigadores (mail de diciembre): el trabajo es **la brecha celíaca** (para *Económica*, La Plata), con la
+pregunta "¿cuánto más paga un celíaco por el mismo producto en la misma sucursal, y de qué depende esa diferencia?"; los
+puntos 1-3 (pares por kilo 2024-2026, brecha en logaritmos, regresión con efectos fijos y descomposición) ya estaban en la
+CELDA 13, y como próximo paso pidieron **una tabla con la brecha promedio por categoría y por cadena**. Decisión del
+usuario: **todo insumo del artículo sale de correr los notebooks del repositorio** (nada de scripts sueltos).
+
+- **`MES_FIN_PARES = 'completo'`** (CELDA 1): la CELDA 13 termina en el último mes con todos sus días en el SEPA. La
+  corrida del 16/12 traía diciembre de 2026 a medias (10.741 celdas contra 11.947 de noviembre) y lo metía en los
+  "últimos 12 meses" y en la regresión. El mes se mira en los encabezados `precio_AAAAMMDD` de todas las partes del mes
+  (`_ultimo_dia_mes`); `'AAAA-MM'` fija el mes y `None` vuelve a lo anterior (hasta el último mes leído). Solo cambia la
+  CELDA 13 (el Excel principal sigue hasta el último mes leído); los archivos de `pares/` llevan el mes de los pares.
+- **Tablas del artículo** (CELDA 13, sección 7b): `Tabla_categoria` (subtipo: celdas, sucursales, cadenas, $/kg de cada
+  lado, brecha media con IC 95%, mediana, ajustada y % de celdas con un par de la misma marca), `Tabla_tipo`,
+  `Tabla_cadena` (con empresa, región principal, meses con datos, ajustada y `aviso`: menos de 10 sucursales, menos de 6
+  subtipos o más de 2 meses sin datos), `Tabla_cadena_subtipo` (brecha media bruta; vacía con menos de
+  `TABLAS_MIN_CELDAS` = 100 celdas) y `Tabla_region` (con las tres cadenas que más celdas aportan). Brecha media =
+  exp(promedio de `log_brecha` de las celdas) − 1; IC 95% por **bootstrap de sucursales** (`TABLAS_B` = 500 réplicas,
+  pesos de Poisson, semilla `WCB_SEED`); ajustada = la del efecto fijo del grupo en **M6** (la de `Efectos_*`).
+- **`<PREFIJO>_tablas_articulo_AAAA-MM.xlsx`**: las tablas con el resumen, los modelos, la descomposición, los efectos,
+  la serie y la traducción al gasto, sin los paneles (el Excel de pares pesa 74 MB en el nb06 y 170 MB en el nb06b).
+- Test: **68 controles** (las tablas contra los promedios de las celdas, el IC alrededor de la media, la ajustada = M6,
+  el cruce cadena × subtipo y el Excel liviano; el mes completo con dos partes y uno a medias; `MES_FIN_PARES` explícito:
+  los pares = los de la corrida completa hasta ese mes y la brecha principal no cambia). Suite 16/16.
+- **Simulación con datos reales** (2026-12-16): las celdas reales de los dos notebooks con el caché mensual de la corrida de
+  Colab del 16/12 (zips vacíos de relleno: no relee el SEPA; noviembre como último mes, sin IPC). Pares hasta 2026-11:
+  nb06 758.207 pares en 322.651 celdas de 2.479 sucursales; nb06b 3.129.698 en 690.412 de 2.477 — las mismas celdas que
+  la corrida de Colab recortada a noviembre, y las brechas brutas de las tablas idénticas a calcularlas sobre esas
+  celdas. CELDA 13 en 7 min (nb06) y 12 min (nb06b), pico 5,2 GB. Esperados (Excel de pares, un CSV por hoja):
+  `docs/brecha_celiaca/simulacion_2026-12-16/pares/` y `simulacion_06b_2026-12-16/pares/`; comparar con
+  `s16_comparar_colab.py <Excel de pares de Colab> <carpeta>` (el Excel principal de la simulación no sirve de esperado:
+  termina en noviembre y no tiene IPC).
+
+**Resultados, 2024-01 → 2026-11** (fija / amplia): brecha mediana de las celdas +102,1% / +104,7%; media de los últimos
+12 meses (2025-12 → 2026-11) +101,2% / +120,3%; brecha propia de las sucursales p10-p90 +88% a +106% / +103% a +118%;
+la categoría explica el 76% / 83% de la variación entre celdas y la cadena el 66% / 72% de la variación entre
+sucursales; marca propia en la góndola −8,3% (p WCR 0,09 / 0,35) / −2,6% (0,27 / 0,04); sobrecosto +5,2% / +11,0% del
+gasto en alimentos (últimos 12 meses).
+
+| Tipo (fija) | Brecha media (IC 95%) | | Cadena (fija, ajustada M6) | |
+|---|---|---|---|---|
+| Fideos secos | +140,7% (139,7-141,5) | | ChangoMas (3 formatos) | +106% a +107% |
+| Galletitas saladas y crackers | +113,7% (111,1-116,7) | | Cooperativa Obrera | +104% |
+| Pan rallado y rebozador | +88,2% (87,2-89,4) | | Carrefour (3 formatos) | +102% a +103% |
+| Galletitas dulces | +67,9% (67,3-68,6) | | DIA | +102% |
+| Almohaditas | +26,1% (25,7-26,5) | | Vea, Jumbo, Disco, Coto | +91% a +92% |
+| | | | La Anónima | +76% |
+
+Por subtipo (fija), de +13% (snacks) y +26% (almohaditas) a +188% (fusilli) y +201% (crackers). Región, bruta → ajustada:
+AMBA +101,5% → +96,7%, Noroeste +87,2% → +95,7%, Cuyo +84,6% → +94,5%, Patagonia +84,0% → +92,2% (70% de sus celdas
+son de La Anónima): **con la misma cadena las regiones quedan a ±3 pp**; el gradiente que muestra el mapa (y el Excel
+principal, con las medianas de la CELDA 7) es sobre todo composición de cadenas. Dentro de un subtipo sí hay dispersión
+entre cadenas (`Tabla_cadena_subtipo`: crackers +164% en La Anónima contra +260% en Cooperativa Obrera; fusilli +118%
+en Toledo contra +263% en DIA). Revisar antes de mostrar: en la amplia, "Alfajor individual" con brechas negativas en
+Mariano Max, Libertad y ChangoMas, y crackers por encima de +500% en Coto y ChangoMas.

@@ -1,0 +1,41 @@
+tema,indicador,valor,unidad,hoja
+Datos,Pares de la canasta (2024-01 → 2026-11),758207.0,pares,Celdas / pares_detalle
+Datos,Celdas (sucursal × mes × subtipo),322651.0,celdas,Celdas
+Datos,Sucursales,2479.0,sucursales,Sucursales
+Datos,Celdas con todas las variables (muestra de la regresión),322651.0,celdas,Ajuste_modelos
+Brecha,"Brecha media de las celdas, exp(promedio de la brecha en logaritmos) - 1",95.63081920315138,%,Serie_mensual
+Brecha,Brecha mediana de las celdas,102.1276595744681,%,Serie_mensual
+Brecha,"Brecha media de las celdas, últimos 12 meses",101.2467039945502,%,Serie_mensual
+Brecha,"Brecha media ponderada por el gasto (ENGHo), últimos 12 meses",101.6297405425393,%,Serie_mensual
+Brecha,Pares de la misma marca: brecha media,97.69222817259855,%,Brecha_par
+Brecha,Pares con un sin TACC de marca propia: brecha media (no entra en la medida principal),224.6663470440588,%,Brecha_par
+Sucursales,"Brecha propia de las sucursales (limpia de subtipo y mes), percentil 10",88.295657744139,%,Sucursales
+Sucursales,"Brecha propia de las sucursales (limpia de subtipo y mes), percentil 50",102.4613320073581,%,Sucursales
+Sucursales,"Brecha propia de las sucursales (limpia de subtipo y mes), percentil 90",106.1773157444197,%,Sucursales
+Ajuste,M1 Categoría y mes: R²,0.8357787515761713,R²,Ajuste_modelos
+Ajuste,M2 + cadena (bandera): R²,0.8537730772196835,R²,Ajuste_modelos
+Ajuste,M3 + región: R²,0.8540068680744215,R²,Ajuste_modelos
+Ajuste,"M4 Categoría, mes, cadena y provincia: R²",0.8541007106381732,R²,Ajuste_modelos
+Ajuste,"M5 Categoría, mes, cadena y departamento: R²",0.8544503122626743,R²,Ajuste_modelos
+Ajuste,"M6 PRINCIPAL: categoría, mes, cadena, región y entorno: R²",0.8570644000717144,R²,Ajuste_modelos
+Ajuste,"M7 Sin efecto fijo de cadena: categoría, mes, región, entorno y marca propia de la bandera: R²",0.8450065071183841,R²,Ajuste_modelos
+Ajuste,M8 Como M6 con provincia: R²,0.8571504565842001,R²,Ajuste_modelos
+Ajuste,M9 Como M6 con departamento (sin el HHI del departamento: no cambia dentro del departamento): R²,0.8574941481530524,R²,Ajuste_modelos
+Ajuste,M10 Como M6 ponderado por el gasto (ENGHo): R²,0.8679842430898462,R²,Ajuste_modelos
+Ajuste,M11 Como M6 con los mismos pares (efecto fijo del par de productos): R²,0.8709316031985224,R²,Ajuste_modelos
+Descomposición (celdas (sucursal × mes × subtipo)),Categoría de producto (subtipo): % de la variación (Shapley),76.2500645103785,%,Descomposicion
+Descomposición (celdas (sucursal × mes × subtipo)),Cadena (bandera): % de la variación (Shapley),2.888031583530016,%,Descomposicion
+Descomposición (celdas (sucursal × mes × subtipo)),Geografía (región): % de la variación (Shapley),0.4701944396625692,%,Descomposicion
+Descomposición (celdas (sucursal × mes × subtipo)),Mes: % de la variación (Shapley),3.51696270795337,%,Descomposicion
+Descomposición (celdas (sucursal × mes × subtipo)),Entorno (marca propia y densidad): % de la variación (Shapley),2.581186765646995,%,Descomposicion
+"Descomposición (sucursales (brecha propia, limpia de subtipo y mes))",Cadena (bandera): % de la variación (Shapley),66.07259859315928,%,Descomposicion_sucursales
+"Descomposición (sucursales (brecha propia, limpia de subtipo y mes))",Geografía (región): % de la variación (Shapley),18.46134478469134,%,Descomposicion_sucursales
+"Descomposición (sucursales (brecha propia, limpia de subtipo y mes))",Entorno (marca propia y densidad): % de la variación (Shapley),5.541380578756812,%,Descomposicion_sucursales
+Entorno (M6),"la góndola tiene un sin TACC de marca propia de la cadena del mismo subtipo (de 0 a 1): efecto sobre 1 + brecha (p-valor WCR por bandera 0.090, por empresa 0.347)",-8.308438773097913,%,Modelos
+Entorno (M6),"la sucursal tiene un sin TACC de marca propia de otro subtipo del mismo tipo (de 0 a 1): efecto sobre 1 + brecha (p-valor WCR por bandera 0.405, por empresa 0.545)",-3.283279497918924,%,Modelos
+Entorno (M6),"log de las sucursales del universo a <= 3 km (densidad) (el doble de sucursales): efecto sobre 1 + brecha (p-valor WCR por bandera 0.061, por empresa 0.003)",-0.06174663058749289,%,Modelos
+Entorno (M6),"HHI de empresas del departamento (0-1) (+0,1 de HHI): efecto sobre 1 + brecha (p-valor WCR por bandera 0.085, por empresa 0.027)",-0.05805444667553097,%,Modelos
+Gasto del hogar,"Sobrecosto en % del gasto en alimentos, 2024-01 → 2026-11",4.872474511569817,%,Traduccion_gasto
+Gasto del hogar,"Sobrecosto en % del gasto total del hogar, 2024-01 → 2026-11",1.106051714126349,%,Traduccion_gasto
+Gasto del hogar,"Sobrecosto en % del gasto en alimentos, últimos 12 meses (2025-12 → 2026-11)",5.179983866091391,%,Traduccion_gasto
+Gasto del hogar,"Sobrecosto en % del gasto total del hogar, últimos 12 meses (2025-12 → 2026-11)",1.175856337602746,%,Traduccion_gasto

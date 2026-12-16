@@ -420,7 +420,12 @@ _CONFIG_PARES = r"""
 MES_INICIO_PARES = '2024-01'   # primer mes de los pares (sin los precios controlados de 2023). Si es anterior a
                                # MES_INICIO_HISTORICO se leen también esos meses (el nb06b: su canasta se eligió desde
                                # ago-2025, pero sus productos ya se vendían antes), solo para los pares
-EXPORTAR_PARES = True          # OUTPUT_DIR/pares: Excel con los resultados y el panel de celdas, Excel con el detalle de
+MES_FIN_PARES = 'completo'     # último mes de los pares: 'completo' = el último mes con todos sus días en el SEPA (el mes
+                               # en curso, a medias, queda afuera: cambiaría la composición y los "últimos 12 meses");
+                               # 'AAAA-MM' = ese mes; None = hasta el último mes leído
+TABLAS_B = 500                 # réplicas del bootstrap por sucursal de los IC de las tablas del artículo
+TABLAS_MIN_CELDAS = 100        # Tabla_cadena_subtipo: la casilla queda vacía con menos celdas
+EXPORTAR_PARES = True         # OUTPUT_DIR/pares: Excel con los resultados y el panel de celdas, Excel con el detalle de
                                # los pares, parquet y csv.gz de cada panel, diccionario y LEEME.md
 EXCEL_PARES_DETALLE = True     # el Excel con un par por fila (en hojas de hasta EXCEL_MAX_FILAS filas; puede pesar >100 MB)
 EXCEL_MAX_FILAS = 1_000_000    # filas por hoja de Excel (el límite de Excel es 1.048.576)
@@ -4312,6 +4317,31 @@ for _k in _libres:
 gc.collect()
 print(f'Memoria: {len(_libres)} tablas intermedias de las celdas anteriores liberadas')
 _MP = globals().get('MES_INICIO_PARES') or MES_INICIO_HISTORICO
+
+def _ultimo_dia_mes(_mes):
+    # último día con precios del mes en los archivos del SEPA (encabezados precio_AAAAMMDD de todas sus partes)
+    _ds = []
+    for _z, _n in globals().get('_mapa_mes', {}).get(_mes, []):
+        with zipfile.ZipFile(_z) as _zf:
+            with _zf.open(_n) as _s:
+                with gzip.open(_s, 'rt', encoding='utf-8', errors='replace') as _g:
+                    _ds += [int(_c.strip().strip('"')[-2:]) for _c in _g.readline().split(',')
+                            if PAT_FECHA.match(_c.strip().strip('"'))]
+    return max(_ds) if _ds else None
+
+# último mes de los pares (MES_FIN_PARES): por defecto el último mes completo; el mes en curso a medias queda afuera
+_mf13 = globals().get('MES_FIN_PARES', 'completo')
+if not _mf13:
+    _UM13 = ULTIMO_MES
+elif _mf13 == 'completo':
+    _ud13 = _ultimo_dia_mes(ULTIMO_MES)
+    _dm13 = pd.Period(ULTIMO_MES, freq='M').days_in_month
+    _UM13 = ULTIMO_MES if _ud13 is None or _ud13 >= _dm13 else str(pd.Period(ULTIMO_MES, freq='M') - 1)
+    print(f'Pares hasta {_UM13}: ' + (f'{ULTIMO_MES} está completo' if _UM13 == ULTIMO_MES else
+          f'{ULTIMO_MES} tiene precios hasta el día {_ud13} de {_dm13} (mes incompleto: queda afuera de la CELDA 13)'))
+else:
+    _UM13 = min(str(_mf13), ULTIMO_MES)
+    print(f'Pares hasta {_UM13} (MES_FIN_PARES)')
 _sk = ['id_comercio','id_bandera','id_sucursal']
 _kc = ['suc_key','mes','tipo','subtipo']
 _PI = globals().get('PROPIAS_INFO', {})
@@ -4361,7 +4391,7 @@ if datos_lectura is not None:
     _LECTURA_PARES_LIBERADA = True
     gc.collect()
 _U13 = suc_geo[_sk + ['suc_key']].drop_duplicates('suc_key')
-_base13 = _base13[_base13['mes'] >= _MP].merge(_U13, on=_sk, how='inner')
+_base13 = _base13[(_base13['mes'] >= _MP) & (_base13['mes'] <= _UM13)].merge(_U13, on=_sk, how='inner')
 _MN13 = {_norm_ean(_e): str(_m).strip().upper() for _e, _m in globals().get('MARCA', {}).items() if _norm_ean(_e) and _m}
 _MEQ13 = {str(_k).strip().upper(): str(_v).strip().upper() for _k, _v in globals().get('MARCA_EQUIVALENTE', {}).items()}
 _mar_prod = (_base13[['producto','ean_norm']].drop_duplicates().assign(_m=lambda _x: _x['ean_norm'].map(_MN13))
@@ -4377,7 +4407,8 @@ _pp13['precio_kg'] = _pp13['precio_100'] * 10
 _pp13['_n'] = _pp13.groupby(_kc + ['rol'])['producto'].transform('size')
 
 # marcas propias sin TACC: presencia (todas, con o sin gramos) y precios para los pares de robustez
-_pr13 = datos_propias[(datos_propias['mes'] >= _MP) & ~datos_propias['id_comercio'].isin(CADENAS_FILTRAR)].merge(
+_pr13 = datos_propias[(datos_propias['mes'] >= _MP) & (datos_propias['mes'] <= _UM13)
+                      & ~datos_propias['id_comercio'].isin(CADENAS_FILTRAR)].merge(
     _U13, on=_sk, how='inner') if len(datos_propias) else pd.DataFrame(columns=_sk + ['suc_key','mes','ean_norm','precio'])
 _pinfo = lambda _k: _pr13['ean_norm'].map({_e: _v.get(_k) for _e, _v in _PI.items()})
 _pr13 = _pr13.assign(tipo=_pinfo('tipo'), subtipo=_pinfo('subtipo'), grams=pd.to_numeric(_pinfo('gramos'), errors='coerce'))
@@ -4451,7 +4482,7 @@ for _c in list(pares_brecha.columns):
         pares_brecha[_c] = pares_brecha[_c].astype('category')
 gc.collect()
 _pb = pares_brecha[~pares_brecha['es_marca_propia']]
-print(f'Pares ({_MP} → {ULTIMO_MES}): {len(_pb):,} de la canasta en {_pb.groupby(_kc, observed=True).ngroups:,} celdas '
+print(f'Pares ({_MP} → {_UM13}): {len(_pb):,} de la canasta en {_pb.groupby(_kc, observed=True).ngroups:,} celdas '
       f'(sucursal × mes × subtipo) de {_pb["suc_key"].nunique():,} sucursales; {int(pares_brecha["es_marca_propia"].sum()):,} '
       f'con un sin TACC de marca propia' + (f' (fuera por plausibilidad: {sorted(_bad_pr)})' if _bad_pr else ''))
 
@@ -4906,7 +4937,7 @@ def _por_subtipo(_x):
                                               precio_kg_sin_mediana=('precio_kg_sin_mediana','median'))
             .assign(brecha_media_pct=lambda _d: 100 * np.expm1(_d['log_brecha_media']),
                     brecha_mediana_pct=lambda _d: 100 * np.expm1(_d.pop('_med'))).reset_index())
-brecha_subtipo_pares = pd.concat([_por_subtipo(_cb).assign(periodo=f'{_MP} → {ULTIMO_MES}'),
+brecha_subtipo_pares = pd.concat([_por_subtipo(_cb).assign(periodo=f'{_MP} → {_UM13}'),
                                   _por_subtipo(_cb[_cb['mes'].isin(_ult12)]).assign(
                                       periodo=f'últimos 12 meses ({_ult12[0]} → {_ult12[-1]})' if _ult12 else '')],
                                  ignore_index=True) if len(_cb) else pd.DataFrame()
@@ -4939,7 +4970,7 @@ def _traduccion(_x, _per):
             'sobrecosto_pct_gasto_alimentos': _d['sobrecosto_pct_gasto_alimentos'].sum(),
             'sobrecosto_pct_gasto_total': _d['sobrecosto_pct_gasto_total'].sum()}
     return pd.concat([_d, pd.DataFrame([_tot])], ignore_index=True)
-traduccion_gasto = pd.concat([_traduccion(_cb, f'{_MP} → {ULTIMO_MES}'),
+traduccion_gasto = pd.concat([_traduccion(_cb, f'{_MP} → {_UM13}'),
                               _traduccion(_cb[_cb['mes'].isin(_ult12)], f'últimos 12 meses ({_ult12[0]} → {_ult12[-1]})'
                                           if _ult12 else '')], ignore_index=True)
 if len(traduccion_gasto):
@@ -4962,11 +4993,102 @@ for _e, _v in _PI.items():
                  'excluido_plausibilidad': _e in _bad_pr})
 marcas_propias_uso = pd.DataFrame(_mpu)
 
+# ── 7b. Tablas para el artículo: brecha por categoría, tipo, cadena, cadena × subtipo y región ───────────────────────
+# Brecha media del grupo = exp(promedio de log_brecha de sus celdas) - 1, con su IC 95% por bootstrap de sucursales
+# (se remuestrean sucursales enteras: TABLAS_B réplicas, pesos de Poisson); brecha ajustada = la del efecto fijo del grupo
+# en el modelo PRINCIPAL (M6: subtipo, mes, cadena, región y entorno), con la misma mezcla de lo demás que el total.
+_rng13 = np.random.default_rng(int(globals().get('WCB_SEED', 20261117)))
+_BT13 = int(globals().get('TABLAS_B', 500))
+
+def _ic_suc(_x, _grupo):
+    # IC 95% de la brecha media de cada grupo: bootstrap por sucursal, con las sumas de log_brecha y celdas por sucursal
+    _s = _x.groupby([_grupo, 'suc_key'], observed=True)['log_brecha'].agg(['sum', 'count']).reset_index()
+    _f = []
+    for _g_, _d_ in _s.groupby(_grupo, observed=True):
+        _w = _rng13.poisson(1.0, size=(_BT13, len(_d_)))
+        _tot = _w @ _d_['count'].to_numpy(float)
+        _mb = np.where(_tot > 0, (_w @ _d_['sum'].to_numpy(float)) / np.maximum(_tot, 1), np.nan)
+        _lo, _hi = np.nanpercentile(_mb, [2.5, 97.5]) if np.isfinite(_mb).any() else (np.nan, np.nan)
+        _f.append({_grupo: _g_, 'ic95_inf_pct': 100 * np.expm1(_lo), 'ic95_sup_pct': 100 * np.expm1(_hi)})
+    return pd.DataFrame(_f, columns=[_grupo, 'ic95_inf_pct', 'ic95_sup_pct'])
+
+def _ajustada(_hoja, _col):
+    _e = efectos_pares.get(_hoja, pd.DataFrame())
+    return (_e[[_col, 'brecha_ajustada_pct']] if len(_e) else pd.DataFrame(columns=[_col, 'brecha_ajustada_pct']))
+
+def _basica(_x, _grupo):
+    return (_x.groupby(_grupo, observed=True)
+            .agg(celdas=('log_brecha', 'size'), sucursales=('suc_key', 'nunique'), _lm=('log_brecha', 'mean'),
+                 _lmed=('log_brecha', 'median'))
+            .assign(brecha_media_pct=lambda _d: 100 * np.expm1(_d.pop('_lm')),
+                    brecha_mediana_pct=lambda _d: 100 * np.expm1(_d.pop('_lmed'))).reset_index())
+
+tablas_articulo = {}
+if len(_cb):
+    _nm13 = _cb['mes'].nunique()
+    # categoría (subtipo)
+    _t = _basica(_cb, 'subtipo').merge(_cb.groupby('subtipo', observed=True).agg(
+        tipo=('tipo', 'first'), cadenas=('cadena', 'nunique'), _gs=('precio_kg_sin_geo', lambda _v: np.log(_v).mean()),
+        _gc=('precio_kg_con_geo', lambda _v: np.log(_v).mean()),
+        pct_celdas_misma_marca=('hay_par_misma_marca', 'mean')).reset_index(), on='subtipo')
+    _t['precio_kg_con_geo'] = np.exp(_t.pop('_gc')); _t['precio_kg_sin_geo'] = np.exp(_t.pop('_gs'))
+    _t['pct_celdas_misma_marca'] = 100 * _t['pct_celdas_misma_marca']
+    _t = _t.merge(_ic_suc(_cb, 'subtipo'), on='subtipo', how='left').merge(_ajustada('Efectos_subtipo', 'subtipo'),
+                                                                          on='subtipo', how='left')
+    tablas_articulo['Tabla_categoria'] = _t.sort_values(['tipo', 'brecha_media_pct'], ascending=[True, False])[
+        ['tipo', 'subtipo', 'celdas', 'sucursales', 'cadenas', 'precio_kg_con_geo', 'precio_kg_sin_geo', 'brecha_media_pct',
+         'ic95_inf_pct', 'ic95_sup_pct', 'brecha_mediana_pct', 'brecha_ajustada_pct', 'pct_celdas_misma_marca']
+    ].reset_index(drop=True)
+    # tipo (categoría amplia): promedio de sus celdas
+    _t = _basica(_cb, 'tipo').merge(_cb.groupby('tipo', observed=True)['subtipo'].nunique().rename('subtipos').reset_index(),
+                                    on='tipo').merge(_ic_suc(_cb, 'tipo'), on='tipo', how='left')
+    tablas_articulo['Tabla_tipo'] = _t.sort_values('brecha_media_pct', ascending=False)[
+        ['tipo', 'subtipos', 'celdas', 'sucursales', 'brecha_media_pct', 'ic95_inf_pct', 'ic95_sup_pct',
+         'brecha_mediana_pct']].reset_index(drop=True)
+    # cadena (bandera), con avisos de pocos datos
+    _rp = _cb.groupby('cadena', observed=True)['region'].agg(
+        lambda _s: (_s.value_counts().index[0], 100 * _s.value_counts(normalize=True).iloc[0]))
+    _t = _basica(_cb, 'cadena').merge(_cb.groupby('cadena', observed=True).agg(
+        empresa=('empresa', 'first'), subtipos=('subtipo', 'nunique'), meses_con_datos=('mes', 'nunique')).reset_index(),
+        on='cadena')
+    _t['region_principal'] = _t['cadena'].map(lambda _c: _rp[_c][0])
+    _t['pct_celdas_region_principal'] = _t['cadena'].map(lambda _c: _rp[_c][1])
+    _t = _t.merge(_ic_suc(_cb, 'cadena'), on='cadena', how='left').merge(_ajustada('Efectos_cadena', 'cadena'),
+                                                                        on='cadena', how='left')
+    _t['aviso'] = [
+        '; '.join(_a for _a in (f'pocas sucursales ({_r.sucursales})' if _r.sucursales < 10 else '',
+                                f'cobertura intermitente ({_r.meses_con_datos} de {_nm13} meses)'
+                                if _r.meses_con_datos < _nm13 - 2 else '',
+                                f'pocos subtipos ({_r.subtipos})' if _r.subtipos < 6 else '') if _a)
+        for _r in _t.itertuples(index=False)]
+    tablas_articulo['Tabla_cadena'] = _t.sort_values('brecha_ajustada_pct', ascending=False)[
+        ['cadena', 'empresa', 'region_principal', 'pct_celdas_region_principal', 'sucursales', 'celdas', 'subtipos',
+         'meses_con_datos', 'brecha_media_pct', 'ic95_inf_pct', 'ic95_sup_pct', 'brecha_mediana_pct',
+         'brecha_ajustada_pct', 'aviso']].reset_index(drop=True)
+    # cadena × subtipo: brecha media bruta (vacía con menos de TABLAS_MIN_CELDAS celdas)
+    _mc = _cb.groupby(['cadena', 'subtipo'], observed=True)['log_brecha'].agg(['mean', 'size'])
+    _mx13 = (100 * np.expm1(_mc['mean'])).where(_mc['size'] >= int(globals().get('TABLAS_MIN_CELDAS', 100))).unstack('subtipo')
+    _mx13 = _mx13.reindex(index=tablas_articulo['Tabla_cadena']['cadena'],
+                          columns=[_s for _s in tablas_articulo['Tabla_categoria']['subtipo'] if _s in _mx13.columns])
+    _mx13['Todas (bruta)'] = tablas_articulo['Tabla_cadena'].set_index('cadena')['brecha_media_pct']
+    tablas_articulo['Tabla_cadena_subtipo'] = _mx13.reset_index()
+    # región: bruta, ajustada y las cadenas que más pesan (para leer el mapa)
+    _t = _basica(_cb, 'region').merge(_ic_suc(_cb, 'region'), on='region', how='left').merge(
+        _ajustada('Efectos_region', 'region'), on='region', how='left')
+    _t['cadenas_principales_pct_celdas'] = _t['region'].map(_cb.groupby('region', observed=True)['cadena'].agg(
+        lambda _s: ', '.join(f'{_k} {_v:.0f}%' for _k, _v in (100 * _s.value_counts(normalize=True)).head(3).items())))
+    tablas_articulo['Tabla_region'] = _t.sort_values('brecha_media_pct', ascending=False).reset_index(drop=True)
+    print('\n=== Tablas para el artículo (brecha media de las celdas, IC 95% por sucursal, ajustada por M6) ===')
+    print(tablas_articulo['Tabla_tipo'].round(1).to_string(index=False))
+    print(tablas_articulo['Tabla_cadena'][['cadena', 'sucursales', 'brecha_media_pct', 'brecha_ajustada_pct', 'aviso']]
+          .round(1).to_string(index=False))
+    print(tablas_articulo['Tabla_region'][['region', 'brecha_media_pct', 'brecha_ajustada_pct']].round(1).to_string(index=False))
+
 # ── 8. Resumen ──────────────────────────────────────────────────────────────────────────────────────────────────────
 _rs = []
 def _r(_tema, _ind, _v, _u='%', _hoja=''):
     _rs.append({'tema': _tema, 'indicador': _ind, 'valor': _v, 'unidad': _u, 'hoja': _hoja})
-_r('Datos', f'Pares de la canasta ({_MP} → {ULTIMO_MES})', _N_PB, 'pares', 'Celdas / pares_detalle')
+_r('Datos', f'Pares de la canasta ({_MP} → {_UM13})', _N_PB, 'pares', 'Celdas / pares_detalle')
 _r('Datos', 'Celdas (sucursal × mes × subtipo)', len(_cb), 'celdas', 'Celdas')
 _r('Datos', 'Sucursales', _cb['suc_key'].nunique(), 'sucursales', 'Sucursales')
 _r('Datos', 'Celdas con todas las variables (muestra de la regresión)', len(_reg), 'celdas', 'Ajuste_modelos')
@@ -5019,7 +5141,7 @@ if len(descomposicion_pares):
         _ax.set_xlim(0, 100); _ax.set_xlabel('% de la variación de la brecha (Shapley del R²)')
         _ax.set_ylabel('geografía del modelo'); _ax.set_title(_tt)
         _ax.legend(fontsize=8, loc='lower right')
-    fig.suptitle(f'Qué explica la brecha celíaca por par ({globals().get("NOMBRE_CANASTA", "")}, {_MP} → {ULTIMO_MES})')
+    fig.suptitle(f'Qué explica la brecha celíaca por par ({globals().get("NOMBRE_CANASTA", "")}, {_MP} → {_UM13})')
     _guardar('pares_descomposicion')
 if 'Efectos_provincia' in efectos_pares and len(efectos_pares['Efectos_provincia']):
     _ep = efectos_pares['Efectos_provincia'].sort_values('brecha_ajustada_pct')
@@ -5107,7 +5229,7 @@ if globals().get('EXPORTAR_PARES', True) and len(_cb):
         print(f'  ⚠️ columnas sin descripción en diccionario_pares.csv: {_sd}')
     _leeme13 = [
         ('Pregunta', '¿Cuánto más paga un celíaco por el mismo producto en la misma sucursal, y de qué depende esa diferencia?'),
-        ('Datos', f'Precios del SEPA, {_MP} a {ULTIMO_MES}, de la {globals().get("NOMBRE_CANASTA", "canasta")}: el precio de un '
+        ('Datos', f'Precios del SEPA, {_MP} a {_UM13}, de la {globals().get("NOMBRE_CANASTA", "canasta")}: el precio de un '
                   'código en el mes es la mediana de sus precios diarios; el de un producto, la mediana de sus códigos (cambios de '
                   'EAN y sabores de una línea). Filtros de calidad de la CELDA 7 (vigencias, plausibilidad, precios de una '
                   'empresa fuera de escala y congelados). Sucursales físicas del universo (sin estaciones de servicio, farmacias '
@@ -5142,13 +5264,24 @@ if globals().get('EXPORTAR_PARES', True) and len(_cb):
                 f'su brecha; × {PCT_ALIMENTOS_EN_GASTO}% (alimentos en el gasto total de los hogares, ENGHo 2017/18) da el % del '
                 'gasto total. Es una traducción de la brecha por par, no la medida central: supone las cantidades del hogar '
                 'promedio y que todo se reemplaza por su equivalente sin TACC.'),
-        ('Archivos', 'pares/: este Excel (resultados y el panel de celdas), *_pares_detalle_* (un par por fila), '
+        ('Período', f'{_MP} → {_UM13}. MES_FIN_PARES = {globals().get("MES_FIN_PARES", "completo")!r}: con "completo" '
+                'termina en el último mes con todos sus días en el SEPA (el mes en curso, a medias, queda afuera).'),
+        ('Tablas del artículo', 'Tabla_categoria (subtipo), Tabla_tipo, Tabla_cadena (bandera), Tabla_cadena_subtipo y '
+                'Tabla_region. brecha_media_pct = exp(promedio de log_brecha de las celdas del grupo) - 1; ic95_* = IC 95% '
+                f'de esa media por bootstrap de sucursales ({globals().get("TABLAS_B", 500)} réplicas: se remuestrean '
+                'sucursales enteras); brecha_mediana_pct = exp(mediana) - 1; brecha_ajustada_pct = la del efecto fijo del grupo '
+                'en M6 (con la misma mezcla de subtipos, meses, cadenas y regiones que el total). Tabla_cadena: aviso = menos '
+                'de 10 sucursales, menos de 6 subtipos o más de 2 meses sin datos. Tabla_cadena_subtipo: brecha media bruta, '
+                f'vacía con menos de {globals().get("TABLAS_MIN_CELDAS", 100)} celdas. Tabla_region: con las tres cadenas que '
+                'más celdas aportan a la región. Van también solas, con el resumen, en *_tablas_articulo_*.xlsx.'),
+        ('Archivos', 'pares/: este Excel (resultados y el panel de celdas), *_tablas_articulo_* (solo las tablas y '
+                'resultados para el artículo, liviano), *_pares_detalle_* (un par por fila), '
                 'pares_producto_sucursal_mes, celdas_subtipo_sucursal_mes y sucursales_brecha_propia en parquet y csv.gz, '
                 'diccionario_pares.csv y LEEME.md. Se unen por suc_key, mes y subtipo.'),
         ('Reproducir', 'notebooks/gen_nb06.py (CELDA 13) del repositorio precios_minoristas_supermercados; docs/BRECHA_CELIACA.md §18.'),
     ]
     _hojas = {'Leeme': pd.DataFrame(_leeme13, columns=['tema', 'texto']), 'Resumen': resumen_pares,
-              'Ajuste_modelos': ajuste_pares, 'Modelos': modelos_pares, 'Descomposicion': descomposicion_pares,
+              **tablas_articulo, 'Ajuste_modelos': ajuste_pares, 'Modelos': modelos_pares, 'Descomposicion': descomposicion_pares,
               'Descomposicion_sucursales': descomposicion_sucursales, **efectos_pares, 'Sucursales': sucursales_pares,
               'Serie_mensual': serie_pares, 'Brecha_subtipo': brecha_subtipo_pares, 'Brecha_par': brecha_par,
               'Traduccion_gasto': traduccion_gasto, 'Marcas_propias': marcas_propias_uso,
@@ -5176,16 +5309,24 @@ if globals().get('EXPORTAR_PARES', True) and len(_cb):
                         _ws.write_row(1 + _b0 - _a + _i, 0, _row)
         _wb.close()
 
-    _x1 = _dir13 / f'{_pref}_pares_{ULTIMO_MES}.xlsx'
+    _x1 = _dir13 / f'{_pref}_pares_{_UM13}.xlsx'
     _excel13(_x1, _hojas)
     print(f'\nPares y regresión en {_dir13}: {_x1.name} ({len(_hojas)} tablas), parquet y csv.gz de '
           f'{", ".join(_arch13)}, diccionario_pares.csv y LEEME.md')
+    # Excel liviano con los insumos del artículo: tablas, resumen, modelos, descomposición, serie y traducción al gasto
+    _xa = _dir13 / f'{_pref}_tablas_articulo_{_UM13}.xlsx'
+    _excel13(_xa, {'Leeme': _hojas['Leeme'], 'Resumen': resumen_pares, **tablas_articulo,
+                   'Ajuste_modelos': ajuste_pares, 'Modelos': modelos_pares, 'Descomposicion': descomposicion_pares,
+                   'Descomposicion_sucursales': descomposicion_sucursales, **efectos_pares,
+                   'Serie_mensual': serie_pares, 'Brecha_subtipo': brecha_subtipo_pares,
+                   'Traduccion_gasto': traduccion_gasto, 'Marcas_propias': marcas_propias_uso})
+    print(f'  {_xa.name}: tablas y resultados para el artículo (sin los paneles)')
     if globals().get('EXCEL_PARES_DETALLE', True):
-        _x2 = _dir13 / f'{_pref}_pares_detalle_{ULTIMO_MES}.xlsx'
+        _x2 = _dir13 / f'{_pref}_pares_detalle_{_UM13}.xlsx'
         _excel13(_x2, {'Pares': pares_brecha})
         print(f'  {_x2.name}: {len(pares_brecha):,} pares en {-(-len(pares_brecha) // int(EXCEL_MAX_FILAS))} hoja(s)')
     _md = ['# Pares con TACC / sin TACC y regresión descriptiva de la brecha celíaca', '',
-           f'Generado por la CELDA 13 del notebook ({globals().get("NOMBRE_CANASTA", "")}) con el último mes {ULTIMO_MES}.', '']
+           f'Generado por la CELDA 13 del notebook ({globals().get("NOMBRE_CANASTA", "")}) con el último mes {_UM13}.', '']
     for _t, _x in _leeme13:
         _md += [f'## {_t}', '', _x, '']
     _md += ['## Resumen', '', '| tema | indicador | valor | unidad |', '|---|---|---|---|']

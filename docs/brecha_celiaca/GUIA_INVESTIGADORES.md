@@ -8,7 +8,11 @@ detrás, qué tener en cuenta para la inferencia y cómo reproducir todo. La doc
 amplia, §17 la segunda revisión de expertos, **§18 los pares y la regresión descriptiva**) y las evaluaciones en
 [`docs/EVALUACION_EXPERTOS_2026-10-27_nb06.md`](../EVALUACION_EXPERTOS_2026-10-27_nb06.md).
 
-## 0. Lo nuevo (2026-11-17): pares, brecha en logaritmos y regresión descriptiva (`pares/`)
+## 0. Lo nuevo (2026-12-16): tablas para el artículo y último mes completo
+
+Todo insumo del artículo sale de correr los notebooks (`docs/BRECHA_CELIACA.md` §18.11). La CELDA 13 termina en el **último mes completo** del SEPA (`MES_FIN_PARES`; un mes a medias, como diciembre de 2026 en la corrida del 16/12, queda afuera) y deja en `pares/<prefijo>_tablas_articulo_AAAA-MM.xlsx` (liviano, sin paneles) las tablas pedidas: **`Tabla_categoria`** (subtipo), **`Tabla_tipo`**, **`Tabla_cadena`** (bandera, con avisos de pocos datos), **`Tabla_cadena_subtipo`** y **`Tabla_region`**: brecha media de las celdas con IC 95% por bootstrap de sucursales, mediana y brecha **ajustada** por el modelo principal M6, junto con el resumen, los modelos, la descomposición, la serie y la traducción al gasto. Lectura: la categoría pesa mucho más que la cadena, y con la misma cadena las regiones quedan a ±3 pp (el gradiente regional del mapa es sobre todo qué cadenas hay en cada región).
+
+## 0b. Pares, brecha en logaritmos y regresión descriptiva (`pares/`, 2026-11-17)
 
 **Pregunta de investigación: ¿cuánto más paga un celíaco por el mismo producto en la misma sucursal, y de qué depende
 esa diferencia?** La CELDA 13 de los dos notebooks deja en `output_brecha/pares/` (y `output_brecha_amplia/pares/`) el
